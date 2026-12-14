@@ -27,6 +27,13 @@ import { deleteSemesterData } from '../../adapters/firebase/gpaRepository'
 import { calculateCumulativeGpa } from '../../domain/gpa/calculateCumulativeGpa'
 import { calculateYearWeightedGpa } from '../../domain/gpa/calculateYearWeightedGpa'
 import { useResolvedGpaConfig } from '../hooks/useResolvedGpaConfig'
+import { readLocalGpaData } from '../../adapters/storage/localGpaStore'
+import {
+  wasImportPromptDismissed,
+  markImportPromptDismissed,
+  resetImportPromptDismissed,
+} from '../../adapters/storage/importPromptStore'
+import { shouldPromptLocalDataImport } from '../../domain/account/shouldPromptLocalDataImport'
 
 type Grade = {
   gpa: number
@@ -80,10 +87,19 @@ const MainPage = () => {
     const justSignedIn = localStorage.getItem('justSignedIn')
     if (justSignedIn && isAuthenticated) {
       localStorage.removeItem('justSignedIn')
-      const localData = localStorage.getItem('gpaData')
-      if (localData && JSON.parse(localData).length > 0) {
-        setShowMigrationDialog(true)
-      }
+      // A fresh sign-in always asks again, even if the prompt was closed earlier
+      resetImportPromptDismissed()
+    }
+
+    // Keep offering the import until the user imports or chooses "Start Fresh"
+    if (
+      shouldPromptLocalDataImport({
+        isAuthenticated,
+        localEntryCount: readLocalGpaData().length,
+        dismissedThisSession: wasImportPromptDismissed(),
+      })
+    ) {
+      setShowMigrationDialog(true)
     }
   }, [isAuthenticated])
 
@@ -508,7 +524,11 @@ const MainPage = () => {
 
       <MigrationDialog
         open={showMigrationDialog}
-        onOpenChange={setShowMigrationDialog}
+        onOpenChange={(open) => {
+          setShowMigrationDialog(open)
+          // Closed without choosing: don't ask again until the next visit
+          if (!open) markImportPromptDismissed()
+        }}
         onMigrationComplete={() => {
           toast.success('Data imported successfully!')
           window.location.reload()

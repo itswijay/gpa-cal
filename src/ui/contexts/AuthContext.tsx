@@ -10,6 +10,7 @@ import {
 import { auth, googleProvider } from '../../adapters/firebase/config'
 import { getUserProfile, createUserProfile, updateUserTargetGPA } from '../../adapters/firebase/gpaRepository'
 import type { UserProfile } from '../../adapters/firebase/gpaRepository'
+import { readLocalGpaData } from '../../adapters/storage/localGpaStore'
 
 export interface AuthContextType {
   user: User | null
@@ -90,10 +91,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = async (): Promise<void> => {
     try {
-      // Clear all local data on logout (as per requirement)
-      localStorage.removeItem('gpaData')
-      localStorage.removeItem('lockedFaculty')
-      localStorage.removeItem('lockedDegree')
+      // Guest semesters that were never imported belong to this device, not to the
+      // account, so they are kept: after sign-out they show up again in guest mode.
+      // They are removed only by importing them or choosing "Start Fresh".
+      if (readLocalGpaData().length === 0) {
+        localStorage.removeItem('gpaData')
+        localStorage.removeItem('lockedFaculty')
+        localStorage.removeItem('lockedDegree')
+      }
       localStorage.removeItem('gpaSelections')
       localStorage.removeItem('editingSemester')
       localStorage.removeItem('showToast')
