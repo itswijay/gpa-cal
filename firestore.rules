@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return signedIn() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    // 1. User profiles and their subcollections
+    match /users/{userId} {
+      allow read: if isSelf(userId) || isAdmin();
+
+      // A new profile may only start as a normal user (or with no role at all)
+      allow create: if isSelf(userId) &&
+        (!('role' in request.resource.data) || request.resource.data.role == 'user');
+
+      // Users may update their own profile, but never their role. Admins are made
+      // in the Firebase console, which these rules do not apply to.
+      allow update: if isSelf(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']);
+
+      allow delete: if isSelf(userId);
+
+      match /semesters/{semesterId} {
+        allow read, write: if isSelf(userId);
+      }
+
+      match /goals/{goalId} {
+        allow read, write: if isSelf(userId);
+      }
+
+      // Users manage their own custom degree; admins update its suggestion status
+      match /customDegree/{documentId} {
+        allow read, write: if isSelf(userId) || isAdmin();
+      }
+    }
+
+    // 2. Curriculum suggestions queue
+    match /curriculaSuggestions/{suggestionId} {
+      // Admins see the whole queue; users only their own suggestions
+      allow read: if isAdmin() ||
+        (signedIn() && resource.data.suggestedBy == request.auth.uid);
+
+      // Users may only file suggestions in their own name, as pending
+      allow create: if signedIn() &&
+        request.resource.data.suggestedBy == request.auth.uid &&
+        request.resource.data.status in ['pending', 'delete_pending'];
+
+      // Users may resubmit their own suggestion (still pending, still theirs);
+      // only admins can approve or reject
+      allow update: if isAdmin() || (
+        signedIn() &&
+        resource.data.suggestedBy == request.auth.uid &&
+        request.resource.data.suggestedBy == request.auth.uid &&
+        request.resource.data.status in ['pending', 'delete_pending']
+      );
+
+      allow delete: if isAdmin() ||
+        (signedIn() && resource.data.suggestedBy == request.auth.uid);
+    }
+
+    // 3. Public curricula: everyone can read, only admins can change
+    match /globalCurricula/{universityId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+  }
+}

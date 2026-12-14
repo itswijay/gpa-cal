@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { defineConfig, configDefaults } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 
@@ -8,6 +8,8 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    // Security rules tests need the Firestore emulator: run them with npm run test:rules
+    exclude: [...configDefaults.exclude, 'firestore-tests/**'],
   },
   resolve: {
     alias: {

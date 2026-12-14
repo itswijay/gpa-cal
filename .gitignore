@@ -70,3 +70,7 @@ jspm_packages/
 # Development scripts (optional - remove this line if you want to track cleanup.sh)
 cleanup.sh
 .vercel
+
+# Firebase emulator logs
+firestore-debug.log
+firebase-debug.log
