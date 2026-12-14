@@ -15,6 +15,7 @@ import {
   createUserProfile,
 } from '../../../adapters/firebase/gpaRepository'
 import type { GPAEntry } from '../../../data/types'
+import { buildImportPreferences } from '../../../domain/account/buildImportPreferences'
 
 interface MigrationDialogProps {
   open: boolean
@@ -47,10 +48,10 @@ export function MigrationDialog({
         email: user.email || '',
         displayName: user.displayName || '',
         photoURL: user.photoURL || '',
-        preferences: {
-          faculty: localStorage.getItem('lockedFaculty') || undefined,
-          degree: localStorage.getItem('lockedDegree') || undefined,
-        },
+        preferences: buildImportPreferences(
+          localStorage.getItem('lockedFaculty'),
+          localStorage.getItem('lockedDegree')
+        ),
       })
 
       // Migrate local data to Firestore
