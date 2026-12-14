@@ -37,10 +37,6 @@ export function DegreeClassNote({ result }: DegreeClassNoteProps) {
         {headline}
       </p>
       {nextStep && <p className="text-sm text-muted-foreground mt-0.5">{nextStep}</p>}
-      <p className="text-[11px] text-muted-foreground/80 mt-1.5">
-        Unofficial. Your university awards the class at the end of the degree, and every
-        course needs at least a D.
-      </p>
     </div>
   )
 }
