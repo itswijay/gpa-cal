@@ -477,6 +477,7 @@ const MainPage = () => {
                     resolvedGpaConfig.defaultMethod === 'year-weighted' &&
                     !!resolvedGpaConfig.yearWeightedConfig
                   }
+                  classBoundaries={classBoundaries}
                   onClose={() => setShowAnalytics(false)}
                 />
               )}

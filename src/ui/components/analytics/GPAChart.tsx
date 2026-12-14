@@ -14,6 +14,7 @@ import { motion } from 'framer-motion'
 import { X, TrendingUp, TrendingDown, Minus } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { GoalTracker } from './GoalTracker'
+import type { ClassBoundary } from '../../../domain/gpa/degreeClass'
 
 interface GPAData {
   semester: string
@@ -27,6 +28,8 @@ interface GPAChartProps {
   shownGpa?: number
   /** True when the degree uses year-weighted FGPA. */
   isYearWeighted?: boolean
+  /** The degree's class rules, when known. */
+  classBoundaries?: ClassBoundary[] | null
   onClose: () => void
 }
 
@@ -57,7 +60,13 @@ const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
   return null
 }
 
-export function GPAChart({ data, shownGpa, isYearWeighted = false, onClose }: GPAChartProps) {
+export function GPAChart({
+  data,
+  shownGpa,
+  isYearWeighted = false,
+  classBoundaries = null,
+  onClose,
+}: GPAChartProps) {
   const { userProfile, updateTargetGPA } = useAuth()
   const targetGPA = userProfile?.targetGPA ?? null
   const [isMounted, setIsMounted] = useState(false)
@@ -270,6 +279,7 @@ export function GPAChart({ data, shownGpa, isYearWeighted = false, onClose }: GP
         completedSemesters={data}
         shownGpa={shownGpa}
         isEstimate={isYearWeighted}
+        classBoundaries={classBoundaries}
         targetGPA={targetGPA}
         onSaveTargetGPA={updateTargetGPA}
       />

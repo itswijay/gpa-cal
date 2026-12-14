@@ -15,6 +15,7 @@ import {
   calculateGoalRequirement,
   type GoalSemesterInput,
 } from '../../../domain/gpa/calculateGoalRequirement'
+import { bestReachableClass, type ClassBoundary } from '../../../domain/gpa/degreeClass'
 
 interface GoalTrackerProps {
   completedSemesters: GoalSemesterInput[]
@@ -22,6 +23,8 @@ interface GoalTrackerProps {
   shownGpa?: number
   /** True when the degree uses year-weighted FGPA, so the needed GPA is only an estimate. */
   isEstimate?: boolean
+  /** The degree's class rules, when known: Quick Set offers the classes instead of plain numbers. */
+  classBoundaries?: ClassBoundary[] | null
   targetGPA: number | null
   onSaveTargetGPA: (targetGPA: number | null) => Promise<void>
 }
@@ -30,6 +33,7 @@ export function GoalTracker({
   completedSemesters,
   shownGpa,
   isEstimate = false,
+  classBoundaries = null,
   targetGPA,
   onSaveTargetGPA,
 }: GoalTrackerProps) {
@@ -61,8 +65,31 @@ export function GoalTracker({
     ? ' This is an estimate: your degree weights later years more, so the exact figure depends on which years these semesters fall in.'
     : ''
 
-  // Quick set options
-  const quickOptions = [3.0, 3.3, 3.5, 3.7, 4.0]
+  // Quick set options: the degree's classes when known, otherwise plain targets
+  const quickOptions = classBoundaries
+    ? [...classBoundaries].reverse().map((c) => ({
+        value: c.minGpa,
+        text: `${c.shortLabel} ${c.minGpa.toFixed(2)}`,
+        title: c.label,
+      }))
+    : [3.0, 3.3, 3.5, 3.7, 4.0].map((v) => ({ value: v, text: v.toFixed(1), title: undefined }))
+
+  // When the target cannot be reached, point to the best class that still can
+  const fallbackClass =
+    status === 'impossible' && classBoundaries
+      ? bestReachableClass({
+          semesters: completedSemesters,
+          totalSemesters,
+          boundaries: classBoundaries,
+          shownGpa,
+        })
+      : null
+  const fallbackNote =
+    fallbackClass && targetGPA !== null && fallbackClass.boundary.minGpa < targetGPA
+      ? ` ${fallbackClass.boundary.label} is still possible: you need an average of ${fallbackClass.requiredGpa.toFixed(
+          3
+        )} in your remaining ${remainingCount} semester${remainingCount > 1 ? 's' : ''}.`
+      : ''
 
   const handleSave = async (value: number | null) => {
     setIsSaving(true)
@@ -132,7 +159,7 @@ export function GoalTracker({
         ? `You finished with ${currentGPA.toFixed(3)}, short of your ${(targetGPA ?? 0).toFixed(3)} target.`
         : `Mathematically impossible. Reaching ${(targetGPA ?? 0).toFixed(3)} requires a ${requiredGPA.toFixed(
             3
-          )} average, which exceeds the maximum possible 4.00. Consider adjusting your goal.${estimateNote}`,
+          )} average, which exceeds the maximum possible 4.00.${fallbackNote || ' Consider adjusting your goal.'}${estimateNote}`,
       progressColor: 'stroke-red-500',
     },
     none: {
@@ -194,21 +221,24 @@ export function GoalTracker({
           {/* Quick-select Badges */}
           <div className="flex flex-wrap gap-1.5 items-center">
             <span className="text-xs text-muted-foreground mr-1">Quick Set:</span>
-            {quickOptions.map((val) => (
+            {quickOptions.map((option) => (
               <button
-                key={val}
+                key={option.value}
                 type="button"
+                title={option.title}
                 onClick={() => {
-                  setTargetInput(val.toFixed(2))
-                  handleSave(val)
+                  setTargetInput(option.value.toFixed(2))
+                  handleSave(option.value)
                 }}
-                className={`text-xs px-2.5 py-1 rounded-full font-mono transition-all border ${
-                  targetGPA === val
+                className={`text-xs px-2.5 py-1 rounded-full transition-all border ${
+                  classBoundaries ? '' : 'font-mono'
+                } ${
+                  targetGPA === option.value
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-muted/50 text-muted-foreground hover:bg-accent border-border'
                 }`}
               >
-                {val.toFixed(1)}
+                {option.text}
               </button>
             ))}
           </div>
