@@ -16,7 +16,6 @@ import { db } from './config'
 import type { SemesterMap, GpaMethod, YearWeightedGpaConfig, DegreeGpaConfig } from '../../data/types'
 import { notifyAdmin } from '../notifications/notifyAdmin'
 import { hasCurriculumChanged } from '../../domain/curriculum/hasCurriculumChanged'
-import { buildSuggestionNotificationMessage } from '../../domain/curriculum/buildSuggestionNotificationMessage'
 import { planDegreeRemoval, type PublicCurriculumData } from '../../domain/curriculum/planDegreeRemoval'
 
 export interface CustomDegreeData {
@@ -123,15 +122,14 @@ export async function saveCustomDegree(
   await setDoc(customDegreeRef, saveObj)
 
   if (isNewSuggestion) {
-    notifyAdmin(
-      buildSuggestionNotificationMessage({
-        degreeName: data.degreeName,
-        universityName: data.universityName || '',
-        facultyName: data.facultyName || '',
-        isCurriculumChange,
-        gpaMethod: data.gpaMethod,
-      })
-    )
+    notifyAdmin({
+      type: 'suggestion',
+      degreeName: data.degreeName,
+      universityName: data.universityName || '',
+      facultyName: data.facultyName || '',
+      isCurriculumChange,
+      ...(data.gpaMethod ? { gpaMethod: data.gpaMethod } : {}),
+    })
   }
 }
 
@@ -198,7 +196,12 @@ export async function suggestCustomDegreeDeletion(
     createdAt: serverTimestamp(),
   })
 
-  notifyAdmin(`🗑️ Deletion requested for ${data.degreeName} at ${data.universityName || ''}. Reason: ${reason}.`)
+  notifyAdmin({
+    type: 'deletion',
+    degreeName: data.degreeName,
+    universityName: data.universityName || '',
+    reason,
+  })
 }
 
 /**
