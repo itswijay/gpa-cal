@@ -8,12 +8,16 @@ import {
   serverTimestamp,
   query,
   orderBy,
+  runTransaction,
+  deleteField,
+  FieldPath,
 } from 'firebase/firestore'
 import { db } from './config'
 import type { SemesterMap, GpaMethod, YearWeightedGpaConfig, DegreeGpaConfig } from '../../data/types'
 import { notifyAdmin } from '../notifications/notifyAdmin'
 import { hasCurriculumChanged } from '../../domain/curriculum/hasCurriculumChanged'
 import { buildSuggestionNotificationMessage } from '../../domain/curriculum/buildSuggestionNotificationMessage'
+import { planDegreeRemoval, type PublicCurriculumData } from '../../domain/curriculum/planDegreeRemoval'
 
 export interface CustomDegreeData {
   universityName?: string
@@ -220,41 +224,48 @@ export async function approveCurriculumSuggestion(
 ): Promise<void> {
   const uShort = suggestion.universityShort.toUpperCase()
   const universityRef = doc(db, 'globalCurricula', uShort)
-  const uniSnap = await getDoc(universityRef)
 
-  let faculties: Record<string, Record<string, SemesterMap>> = {}
-  if (uniSnap.exists()) {
-    const data = uniSnap.data()
-    faculties = (data.faculties || {}) as Record<string, Record<string, SemesterMap>>
-  }
+  const gpaConfig: DegreeGpaConfig | undefined = suggestion.gpaMethod
+    ? {
+        defaultMethod: suggestion.gpaMethod,
+        ...(suggestion.yearWeightedConfig ? { yearWeightedConfig: suggestion.yearWeightedConfig } : {}),
+      }
+    : undefined
 
-  if (!faculties[suggestion.facultyName]) {
-    faculties[suggestion.facultyName] = {}
-  }
+  // 1. Update/Create global university document. A transaction keeps two approvals
+  // at the same time from overwriting each other.
+  await runTransaction(db, async (tx) => {
+    const uniSnap = await tx.get(universityRef)
 
-  // Merge the curriculum structure into global options
-  faculties[suggestion.facultyName][suggestion.degreeName] = suggestion.semesters
-
-  // 1. Update/Create global university document
-  const universityUpdate: Record<string, unknown> = {
-    name: suggestion.universityName,
-    shortName: uShort,
-    faculties: faculties,
-    updatedAt: serverTimestamp(),
-  }
-
-  if (suggestion.gpaMethod) {
-    const uniData = uniSnap.exists() ? uniSnap.data() : {}
-    const gpaConfigs = (uniData.gpaConfigs || {}) as Record<string, Record<string, DegreeGpaConfig>>
-    if (!gpaConfigs[suggestion.facultyName]) gpaConfigs[suggestion.facultyName] = {}
-    gpaConfigs[suggestion.facultyName][suggestion.degreeName] = {
-      defaultMethod: suggestion.gpaMethod,
-      ...(suggestion.yearWeightedConfig ? { yearWeightedConfig: suggestion.yearWeightedConfig } : {}),
+    if (!uniSnap.exists()) {
+      tx.set(universityRef, {
+        name: suggestion.universityName,
+        shortName: uShort,
+        faculties: { [suggestion.facultyName]: { [suggestion.degreeName]: suggestion.semesters } },
+        ...(gpaConfig ? { gpaConfigs: { [suggestion.facultyName]: { [suggestion.degreeName]: gpaConfig } } } : {}),
+        updatedAt: serverTimestamp(),
+      })
+      return
     }
-    universityUpdate.gpaConfigs = gpaConfigs
-  }
 
-  await setDoc(universityRef, universityUpdate, { merge: true })
+    // Replace this one degree as a whole (not a merge), so semesters or electives
+    // removed in the suggestion really disappear. Other degrees are not touched.
+    const updates: unknown[] = [
+      new FieldPath('faculties', suggestion.facultyName, suggestion.degreeName),
+      suggestion.semesters,
+      'name',
+      suggestion.universityName,
+      'shortName',
+      uShort,
+      'updatedAt',
+      serverTimestamp(),
+    ]
+    if (gpaConfig) {
+      updates.push(new FieldPath('gpaConfigs', suggestion.facultyName, suggestion.degreeName), gpaConfig)
+    }
+    const [firstField, firstValue, ...rest] = updates
+    tx.update(universityRef, firstField as FieldPath, firstValue, ...rest)
+  })
 
   // 2. Mark suggestion as approved in queue
   const suggestionRef = doc(db, 'curriculaSuggestions', suggestion.id)
@@ -304,37 +315,23 @@ export async function approveCurriculumDeletion(
 ): Promise<void> {
   const uShort = suggestion.universityShort.toUpperCase()
   const universityRef = doc(db, 'globalCurricula', uShort)
-  const uniSnap = await getDoc(universityRef)
 
-  if (uniSnap.exists()) {
-    const data = uniSnap.data()
-    const faculties = data.faculties || {}
-    const gpaConfigs = (data.gpaConfigs || {}) as Record<string, Record<string, DegreeGpaConfig>>
+  // Delete the degree's entries explicitly. A merge write cannot remove a key,
+  // which used to leave the degree public after the deletion was approved.
+  await runTransaction(db, async (tx) => {
+    const uniSnap = await tx.get(universityRef)
+    if (!uniSnap.exists()) return
 
-    if (faculties[suggestion.facultyName] && faculties[suggestion.facultyName][suggestion.degreeName]) {
-      delete faculties[suggestion.facultyName][suggestion.degreeName]
+    const paths = planDegreeRemoval(
+      uniSnap.data() as PublicCurriculumData,
+      suggestion.facultyName,
+      suggestion.degreeName
+    )
+    if (paths.length === 0) return
 
-      // If a faculty has no more programs, clean it up completely
-      if (Object.keys(faculties[suggestion.facultyName]).length === 0) {
-        delete faculties[suggestion.facultyName]
-      }
-
-      if (gpaConfigs[suggestion.facultyName] && gpaConfigs[suggestion.facultyName][suggestion.degreeName]) {
-        delete gpaConfigs[suggestion.facultyName][suggestion.degreeName]
-
-        // If a faculty has no more gpaConfigs entries, clean it up completely
-        if (Object.keys(gpaConfigs[suggestion.facultyName]).length === 0) {
-          delete gpaConfigs[suggestion.facultyName]
-        }
-      }
-
-      await setDoc(universityRef, {
-        faculties: faculties,
-        gpaConfigs: gpaConfigs,
-        updatedAt: serverTimestamp(),
-      }, { merge: true })
-    }
-  }
+    const deletes = paths.flatMap((path) => [new FieldPath(...path), deleteField()])
+    tx.update(universityRef, deletes[0] as FieldPath, deletes[1], ...deletes.slice(2), 'updatedAt', serverTimestamp())
+  })
 
   // Delete suggestions queue entry
   const suggestionRef = doc(db, 'curriculaSuggestions', suggestion.id)
