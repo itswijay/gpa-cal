@@ -140,21 +140,21 @@ export function GPAChart({ data, shownGpa, isYearWeighted = false, onClose }: GP
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
-        <div className="bg-muted/50 p-3 rounded-lg">
-          <p className="text-xs text-muted-foreground mb-1">Average GPA</p>
+        <div className="bg-muted/50 p-3 rounded-lg flex flex-col justify-between">
+          <p className="text-xs text-muted-foreground mb-1">Average Semester GPA</p>
           <p className="text-lg sm:text-xl font-bold text-primary">{avgGPA}</p>
         </div>
-        <div className="bg-muted/50 p-3 rounded-lg">
+        <div className="bg-muted/50 p-3 rounded-lg flex flex-col justify-between">
           <p className="text-xs text-muted-foreground mb-1">Highest GPA</p>
           <p className="text-lg sm:text-xl font-bold text-green-500">
             {maxGPA}
           </p>
         </div>
-        <div className="bg-muted/50 p-3 rounded-lg">
+        <div className="bg-muted/50 p-3 rounded-lg flex flex-col justify-between">
           <p className="text-xs text-muted-foreground mb-1">Lowest GPA</p>
           <p className="text-lg sm:text-xl font-bold text-red-500">{minGPA}</p>
         </div>
-        <div className="bg-muted/50 p-3 rounded-lg">
+        <div className="bg-muted/50 p-3 rounded-lg flex flex-col justify-between">
           <p className="text-xs text-muted-foreground mb-1">Total Credits</p>
           <p className="text-lg sm:text-xl font-bold text-blue-500">
             {totalCredits}
