@@ -206,6 +206,20 @@ Refer to `.env.example` for the complete template.
 
 ## Architecture Overview
 
+### System Overview
+
+How the running app fits together: the React app in the browser, Vercel hosting and the admin alert function, Firebase Authentication and Cloud Firestore behind its security rules, and Telegram for admin alerts.
+
+![GPA Cal system overview](docs/architecture-overview.drawio.svg)
+
+### Code Layers
+
+How the code is organised into Clean Architecture layers, with the path a saved semester takes through them.
+
+![GPA Cal code layers](docs/architecture-layers.drawio.svg)
+
+Both diagrams are editable: open the `.drawio.svg` files in [draw.io](https://www.drawio.com/), edit and save.
+
 ### Project Structure
 
 ```
