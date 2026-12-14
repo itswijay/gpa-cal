@@ -342,10 +342,10 @@ const MainPage = () => {
                     <th className="font-semibold p-2 sm:p-3 min-w-[100px] sm:min-w-[200px] border">
                       Semester
                     </th>
-                    <th className="font-semibold p-2 sm:p-3 min-w-[80px] sm:min-w-[150px] text-center border">
+                    <th className="font-semibold p-2 sm:p-3 min-w-[80px] sm:min-w-[120px] text-center border">
                       GPA
                     </th>
-                    <th className="font-semibold p-2 sm:p-3 min-w-[60px] sm:min-w-[150px] text-center border">
+                    <th className="font-semibold p-2 sm:p-3 min-w-[60px] sm:min-w-[120px] text-center border">
                       Credits
                     </th>
                     <th className="font-semibold p-2 sm:p-3 w-[80px] sm:w-[120px] text-center border">
