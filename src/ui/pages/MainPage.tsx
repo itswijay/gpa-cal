@@ -26,6 +26,8 @@ import { GpaFormulaCard } from '../components/analytics/GpaFormulaCard'
 import { deleteSemesterData } from '../../adapters/firebase/gpaRepository'
 import { calculateCumulativeGpa } from '../../domain/gpa/calculateCumulativeGpa'
 import { calculateYearWeightedGpa } from '../../domain/gpa/calculateYearWeightedGpa'
+import { classifyGpa, findClassBoundaries } from '../../domain/gpa/degreeClass'
+import { DegreeClassNote } from '../components/analytics/DegreeClassNote'
 import { useResolvedGpaConfig } from '../hooks/useResolvedGpaConfig'
 import { readLocalGpaData } from '../../adapters/storage/localGpaStore'
 import {
@@ -131,6 +133,11 @@ const MainPage = () => {
     }
     return calculateCumulativeGpa(semesters)
   }
+
+  const classBoundaries = findClassBoundaries(
+    activeDegreeEntry?.university,
+    activeDegreeEntry?.faculty
+  )
 
   const handleClearData = async () => {
     if (window.confirm('Are you sure you want to clear all GPA data?')) {
@@ -496,6 +503,9 @@ const MainPage = () => {
                   </div>
                 </div>
               </motion.div>
+            )}
+            {nonDraftSemesters.length > 0 && classBoundaries && (
+              <DegreeClassNote result={classifyGpa(calculateGPA(), classBoundaries)} />
             )}
 
           </div>
