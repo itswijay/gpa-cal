@@ -11,15 +11,25 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu'
+import {
+  calculateGoalRequirement,
+  type GoalSemesterInput,
+} from '../../../domain/gpa/calculateGoalRequirement'
 
 interface GoalTrackerProps {
-  completedSemesters: number[]
+  completedSemesters: GoalSemesterInput[]
+  /** The GPA the main page shows, so both screens agree (e.g. a year-weighted FGPA). */
+  shownGpa?: number
+  /** True when the degree uses year-weighted FGPA, so the needed GPA is only an estimate. */
+  isEstimate?: boolean
   targetGPA: number | null
   onSaveTargetGPA: (targetGPA: number | null) => Promise<void>
 }
 
 export function GoalTracker({
   completedSemesters,
+  shownGpa,
+  isEstimate = false,
   targetGPA,
   onSaveTargetGPA,
 }: GoalTrackerProps) {
@@ -36,18 +46,20 @@ export function GoalTracker({
     }
   }, [targetGPA])
 
-  const completedCount = completedSemesters.length
-  const currentGPA =
-    completedCount > 0
-      ? parseFloat(
-          (
-            completedSemesters.reduce((sum, val) => sum + val, 0) /
-            completedCount
-          ).toFixed(3)
-        )
-      : 0
-
-  const remainingCount = Math.max(0, totalSemesters - completedCount)
+  const goal = calculateGoalRequirement({
+    semesters: completedSemesters,
+    targetGpa: targetGPA,
+    totalSemesters,
+    shownGpa,
+  })
+  const currentGPA = goal.currentGpa
+  const remainingCount = goal.remainingCount
+  const requiredGPA = goal.requiredGpa ?? 0
+  const progressPercentage = goal.progressPercentage
+  const status = goal.status
+  const estimateNote = isEstimate
+    ? ' This is an estimate: your degree weights later years more, so the exact figure depends on which years these semesters fall in.'
+    : ''
 
   // Quick set options
   const quickOptions = [3.0, 3.3, 3.5, 3.7, 4.0]
@@ -84,31 +96,6 @@ export function GoalTracker({
     handleSave(null)
   }
 
-  // Goal calculations
-  let requiredGPA = 0
-  let progressPercentage = 0
-  let status: 'none' | 'completed' | 'on_track' | 'challenging' | 'impossible' = 'none'
-
-  if (targetGPA !== null) {
-    progressPercentage = currentGPA > 0 ? Math.min(100, (currentGPA / targetGPA) * 100) : 0
-
-    if (remainingCount === 0) {
-      status = currentGPA >= targetGPA ? 'completed' : 'impossible'
-    } else {
-      const sumCompleted = completedSemesters.reduce((sum, val) => sum + val, 0)
-      const requiredSum = targetGPA * totalSemesters - sumCompleted
-      requiredGPA = requiredSum / remainingCount
-
-      if (requiredGPA > 4.0) {
-        status = 'impossible'
-      } else if (requiredGPA <= targetGPA) {
-        status = 'on_track'
-      } else {
-        status = 'challenging'
-      }
-    }
-  }
-
   // Radial progress calculations
   const radius = 50
   const circumference = 2 * Math.PI * radius
@@ -127,7 +114,7 @@ export function GoalTracker({
       badgeText: 'On Track',
       message: `Keep doing what you are doing! You need to maintain an average of ${requiredGPA.toFixed(
         3
-      )} in your remaining ${remainingCount} semester${remainingCount > 1 ? 's' : ''}.`,
+      )} in your remaining ${remainingCount} semester${remainingCount > 1 ? 's' : ''}.${estimateNote}`,
       progressColor: 'stroke-primary',
     },
     challenging: {
@@ -135,7 +122,7 @@ export function GoalTracker({
       badgeText: 'Challenging',
       message: `Step it up! You need to average a ${requiredGPA.toFixed(
         3
-      )} in your remaining ${remainingCount} semester${remainingCount > 1 ? 's' : ''} to hit your goal.`,
+      )} in your remaining ${remainingCount} semester${remainingCount > 1 ? 's' : ''} to hit your goal.${estimateNote}`,
       progressColor: 'stroke-amber-500',
     },
     impossible: {
@@ -145,7 +132,7 @@ export function GoalTracker({
         ? `You finished with ${currentGPA.toFixed(3)}, short of your ${(targetGPA ?? 0).toFixed(3)} target.`
         : `Mathematically impossible. Reaching ${(targetGPA ?? 0).toFixed(3)} requires a ${requiredGPA.toFixed(
             3
-          )} average, which exceeds the maximum possible 4.00. Consider adjusting your goal.`,
+          )} average, which exceeds the maximum possible 4.00. Consider adjusting your goal.${estimateNote}`,
       progressColor: 'stroke-red-500',
     },
     none: {

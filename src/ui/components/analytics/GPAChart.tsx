@@ -23,6 +23,10 @@ interface GPAData {
 
 interface GPAChartProps {
   data: GPAData[]
+  /** The GPA shown on the main page, passed on to the Goal Tracker. */
+  shownGpa?: number
+  /** True when the degree uses year-weighted FGPA. */
+  isYearWeighted?: boolean
   onClose: () => void
 }
 
@@ -53,7 +57,7 @@ const CustomTooltip = ({ active, payload, label }: CustomTooltipProps) => {
   return null
 }
 
-export function GPAChart({ data, onClose }: GPAChartProps) {
+export function GPAChart({ data, shownGpa, isYearWeighted = false, onClose }: GPAChartProps) {
   const { userProfile, updateTargetGPA } = useAuth()
   const targetGPA = userProfile?.targetGPA ?? null
   const [isMounted, setIsMounted] = useState(false)
@@ -263,7 +267,9 @@ export function GPAChart({ data, onClose }: GPAChartProps) {
 
       {/* Goal Setting & Tracker Section */}
       <GoalTracker
-        completedSemesters={gpas}
+        completedSemesters={data}
+        shownGpa={shownGpa}
+        isEstimate={isYearWeighted}
         targetGPA={targetGPA}
         onSaveTargetGPA={updateTargetGPA}
       />

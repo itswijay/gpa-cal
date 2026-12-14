@@ -465,6 +465,11 @@ const MainPage = () => {
                       gpa: s.gpa,
                       credits: s.credits,
                     }))}
+                  shownGpa={calculateGPA()}
+                  isYearWeighted={
+                    resolvedGpaConfig.defaultMethod === 'year-weighted' &&
+                    !!resolvedGpaConfig.yearWeightedConfig
+                  }
                   onClose={() => setShowAnalytics(false)}
                 />
               )}
