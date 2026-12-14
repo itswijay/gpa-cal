@@ -176,6 +176,7 @@ function Grades() {
     allCoreGradesSelected,
     isElectiveCreditValid,
     hasExcessElectiveCredits,
+    hasSubjectsToGrade,
   } = validateElectiveCredits(
     subjects,
     grades,
@@ -190,7 +191,10 @@ function Grades() {
     semSelected !== DEFAULT_SEMESTER
 
   const canSave =
-    dropdownsSelected && allCoreGradesSelected && isElectiveCreditValid
+    dropdownsSelected &&
+    hasSubjectsToGrade &&
+    allCoreGradesSelected &&
+    isElectiveCreditValid
 
   // Auto-save drafts for authenticated users when grades change
   useAutoSaveDraft({

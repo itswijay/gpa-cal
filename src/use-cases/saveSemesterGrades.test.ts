@@ -95,4 +95,22 @@ describe('saveSemesterGrades use-case', () => {
     expect(result.credits).toBe(8)
     expect(saveSemesterData).toHaveBeenCalledTimes(1)
   })
+
+  it('never marks a semester complete when the curriculum has no subjects (e.g. not loaded yet)', async () => {
+    const input = {
+      userId: 'user123',
+      semester: 'Semester 1',
+      subjects: [],
+      electives: [],
+      grades: {},
+      electiveCreditsRequired: 0,
+      university: 'SUSL',
+      faculty: 'Computing',
+      degree: 'SE',
+    }
+
+    const result = await saveSemesterGrades(input)
+
+    expect(result.isDraft).toBe(true)
+  })
 })

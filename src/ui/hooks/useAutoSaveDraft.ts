@@ -51,6 +51,10 @@ export function useAutoSaveDraft({
   useEffect(() => {
     if (!isAuthenticated || !user || !dropdownsSelected) return
 
+    // Wait until the semester's subjects have loaded. They come from Firestore, and
+    // saving before they arrive would store a semester with no subjects or grades.
+    if (subjects.length === 0 && electives.length === 0) return
+
     // Check if grades have actually changed compared to the last saved data
     const lastSavedEntry = firebaseData.find((entry) => entry.semester === semSelected)
     const lastSavedGrades = lastSavedEntry?.grades || editingSemesterData?.grades || {}
@@ -71,9 +75,10 @@ export function useAutoSaveDraft({
     }
     if (!hasChanged) return
 
-    // Avoid auto-saving an empty draft on initial selection
-    const gradesCount = Object.keys(grades).length
-    if (gradesCount === 0 && !isEditing) return
+    // Never auto-save an empty set of grades. This covers a fresh selection and,
+    // when editing, the moment before the saved grades are put back into the form.
+    // Without it, a slow network could overwrite a saved semester with no grades.
+    if (currentKeys.length === 0) return
 
     // Debounce the save request by 1500ms
     const timer = setTimeout(async () => {

@@ -44,6 +44,26 @@ describe('validateElectiveCredits', () => {
     expect(result.hasExcessElectiveCredits).toBe(false)
   })
 
+  describe('semesters with nothing to grade', () => {
+    it('reports no subjects to grade when there are no core subjects and no elective credits required', () => {
+      const result = validateElectiveCredits([], {}, 0, 0)
+
+      expect(result.hasSubjectsToGrade).toBe(false)
+    })
+
+    it('reports subjects to grade when core subjects exist', () => {
+      const result = validateElectiveCredits(sampleSubjects, {}, 0, 0)
+
+      expect(result.hasSubjectsToGrade).toBe(true)
+    })
+
+    it('reports subjects to grade for an electives-only semester', () => {
+      const result = validateElectiveCredits([], {}, 0, 6)
+
+      expect(result.hasSubjectsToGrade).toBe(true)
+    })
+  })
+
   describe('boundaries at electiveCreditsRequired', () => {
     const grades = {
       CS101: 'A',

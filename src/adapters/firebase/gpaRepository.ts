@@ -12,6 +12,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore'
 import { db } from './config'
+import { toFirestoreTimestamp } from './toFirestoreTimestamp'
 import type { GPAEntry } from '../../data/types'
 
 export interface UserProfile {
@@ -98,7 +99,7 @@ export async function saveSemesterData(
     ...semesterData,
     id: semesterId,
     updatedAt: serverTimestamp(),
-    createdAt: semesterData.createdAt || serverTimestamp(),
+    createdAt: toFirestoreTimestamp(semesterData.createdAt) ?? serverTimestamp(),
   })
 }
 

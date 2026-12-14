@@ -37,14 +37,14 @@ export function prepareSemesterEntry(input: PrepareSemesterEntryInput): GPAEntry
     .reduce((sum, elective) => sum + elective.credits, 0)
 
   // 2. Validate using the domain rules
-  const { allCoreGradesSelected, isElectiveCreditValid } = validateElectiveCredits(
+  const { allCoreGradesSelected, isElectiveCreditValid, hasSubjectsToGrade } = validateElectiveCredits(
     subjects,
     grades,
     selectedElectiveCredits,
     electiveCreditsRequired
   )
 
-  const isDraft = !(allCoreGradesSelected && isElectiveCreditValid)
+  const isDraft = !(hasSubjectsToGrade && allCoreGradesSelected && isElectiveCreditValid)
 
   // 3. Calculate GPA
   const gpa = calculateSemesterGpa(subjects, electives, grades)
