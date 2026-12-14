@@ -276,7 +276,7 @@ export function GoalTracker({
         <div className="md:col-span-5 flex flex-col items-center justify-center border-t md:border-t-0 md:border-l border-border/50 pt-5 md:pt-0 md:pl-6">
           <div className="relative w-28 h-28 flex items-center justify-center mb-3">
             {/* SVG Progress Circle */}
-            <svg className="w-full h-full transform -rotate-90">
+            <svg viewBox="0 0 112 112" className="w-full h-full transform -rotate-90">
               {/* Background Circle */}
               <circle
                 cx="56"
